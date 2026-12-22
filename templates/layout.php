@@ -10,6 +10,7 @@
  * @var string $searchQuery
  */
 $pageTitle = isset($title) && $title !== '' ? $title . ' · TechNest' : 'TechNest — Electronics, delivered';
+$shelf = $theme === 'regular' && !str_starts_with($currentPath ?? '', '/admin');
 ?>
 <!doctype html>
 <html lang="en" data-theme="<?= $this->e($theme) ?>">
@@ -18,12 +19,26 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · TechNest' : 'TechNes
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $this->e($pageTitle) ?></title>
     <meta name="description" content="<?= $this->e($description ?? 'TechNest sells phones, laptops, audio, wearables and more — with live stock levels and order tracking.') ?>">
+    <?php if ($shelf): ?>
+        <meta name="theme-color" content="#C9CED2" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#23282C" media="(prefers-color-scheme: dark)">
+        <link rel="stylesheet" href="/assets/spine/spine.css">
+        <script src="/assets/spine/spine.js"></script>
+    <?php endif ?>
     <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="<?= $this->e($this->asset('/assets/css/app.css')) ?>">
     <script src="<?= $this->e($this->asset('/assets/js/app.js')) ?>" defer></script>
 </head>
-<body>
-<a class="skip-link" href="#main">Skip to content</a>
+<body<?= $shelf ? ' class="shelf-store" data-ba-world="technest"' : '' ?>>
+<a class="<?= $shelf ? 'ba-skip' : 'skip-link' ?>" href="#main">Skip to content</a>
+<?php if ($shelf): ?>
+    <nav class="ba-bar" aria-label="Brett Adams">
+        <a class="ba-home" href="https://brettadams.ca/#technest"><span aria-hidden="true">←</span> Brett Adams</a>
+        <span class="ba-here">TechNest</span>
+        <div class="ba-links"><a href="https://github.com/brettadams0/TechNest">Source</a></div>
+        <details class="ba-more"><summary>Links</summary><div><a href="https://github.com/brettadams0/TechNest">Source</a></div></details>
+    </nav>
+<?php endif ?>
 
 <div class="demo-banner">
     <div class="container">Portfolio demo store — no payment is taken and nothing ships. <a href="/help#about">About this project</a></div>
@@ -64,7 +79,7 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · TechNest' : 'TechNes
     </div>
 </header>
 
-<main id="main" class="<?= $this->e($mainClass ?? 'container page') ?>">
+<main id="main" tabindex="-1" class="<?= $this->e($mainClass ?? 'container page') ?>">
     <?php if ($flashes !== []): ?>
         <div class="flashes" role="status">
             <?php foreach ($flashes as $flash): ?>
@@ -106,5 +121,10 @@ $pageTitle = isset($title) && $title !== '' ? $title . ' · TechNest' : 'TechNes
         </nav>
     </div>
 </footer>
+<?php if ($shelf): ?>
+    <footer class="ba-next" data-offer-slot="technest">
+        <div class="container"><a href="https://brettadams.ca/#neuronet-arena">Next project: neuronet-arena</a><a href="https://brettadams.ca/#contact">Contact</a></div>
+    </footer>
+<?php endif ?>
 </body>
 </html>

@@ -30,6 +30,13 @@ ini_set('display_errors', '0');
 $config = Config::fromEnvironment($root);
 $request = Request::fromGlobals($config->trustedProxies());
 
+if ($request->path === '/last-unit' || str_starts_with($request->path, '/last-unit/')) {
+    $app = new Application($root, $config, null, new NativeSession($request->isSecure()), new SystemClock());
+    $app->handle($request)->send();
+
+    return;
+}
+
 $unavailable = static function (string $message): never {
     http_response_code(503);
     header('Content-Type: text/html; charset=UTF-8');

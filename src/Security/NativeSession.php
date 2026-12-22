@@ -63,4 +63,11 @@ final class NativeSession implements Session
         $_SESSION = [];
         session_regenerate_id(true);
     }
+
+    public function close(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE && !session_write_close()) {
+            throw new RuntimeException('Could not close the session.');
+        }
+    }
 }

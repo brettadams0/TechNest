@@ -20,5 +20,10 @@
             <?php if ($product->hasPriceRange()): ?><span class="muted">From</span> <?php endif ?>
             <?= $this->money($product->priceCents) ?>
         </p>
+        <?php if ($theme === 'regular'): ?>
+            <p class="shelf-stock<?= $product->isLowStock() || !$product->isInStock() ? ' shelf-stock--low' : '' ?>">
+                <?= $product->isInStock() ? $product->stock . ' in stock' : 'Sold out' ?>
+            </p>
+        <?php endif ?>
     </div>
 </article>

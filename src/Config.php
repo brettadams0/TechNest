@@ -97,6 +97,12 @@ final class Config
         return $this->env() === 'production';
     }
 
+    public function lastUnitDemo(): bool
+    {
+        // An allowlist, so a misspelt "production" leaves the demo off.
+        return in_array($this->env(), ['local', 'development', 'testing'], true) && $this->bool('LAST_UNIT_DEMO');
+    }
+
     public function debug(): bool
     {
         return $this->bool('APP_DEBUG', !$this->isProduction());
