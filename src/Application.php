@@ -54,9 +54,10 @@ final class Application
     public function __construct(
         private readonly string $rootDir,
         private readonly Config $config,
-        private readonly Database $db,
+        private readonly ?Database $db,
         private readonly Session $session,
         private readonly Clock $clock,
+        private readonly ?Checkout\LastUnitRace $lastUnitRace = null,
     ) {
         $this->router = new Router();
         $this->routes();
@@ -144,6 +145,15 @@ final class Application
     {
         $message = $message !== '' ? $message : HttpException::defaultMessage($status);
 
+        if ($this->db === null) {
+            return Response::html(
+                '<!doctype html><html lang="en"><meta charset="utf-8"><title>TechNest</title>'
+                . '<main><h1>' . $status . '</h1><p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p>'
+                . '<p><a href="/">Return to TechNest</a></p></main></html>',
+                $status,
+            );
+        }
+
         try {
             $html = $this->container->get(View::class)->render('errors/error', [
                 'status' => $status,
@@ -169,7 +179,7 @@ final class Application
         $clock = $this->clock;
 
         $c->set(Config::class, fn() => $this->config);
-        $c->set(Database::class, static fn() => $db);
+        $c->set(Database::class, static fn() => $db ?? throw new \LogicException('Store database is unavailable for this request.'));
         $c->set(Session::class, static fn() => $session);
         $c->set(Clock::class, static fn() => $clock);
         if ($request !== null) {
@@ -224,6 +234,7 @@ final class Application
                     'currentPath' => $c->has(Request::class) ? $c->get(Request::class)->path : '/',
                     'searchQuery' => $c->has(Request::class) ? $c->get(Request::class)->query('q') : '',
                     'isDemo' => !$c->get(Config::class)->isProduction(),
+                    'lastUnitDemo' => $c->get(Config::class)->lastUnitDemo(),
                     'pricing' => $c->get(PriceCalculator::class),
                 ];
             },
@@ -231,6 +242,20 @@ final class Application
         ));
 
         // Controllers.
+        $c->set(Controller\LastUnitController::class, fn(Container $c) => new Controller\LastUnitController(
+            $this->lastUnitRace ?? new Checkout\LastUnitRace($rootDir, $clock),
+            $session,
+            new View($rootDir . '/templates', $rootDir . '/public', static fn(): array => [
+                'theme' => 'regular',
+                'currentUser' => null,
+                'isAdmin' => false,
+                'cartCount' => 0,
+                'searchQuery' => '',
+                'flashes' => [],
+                'csrfToken' => $c->get(Csrf::class)->token(),
+            ]),
+            $clock,
+        ));
         $c->set(Controller\ShopController::class, static fn(Container $c) => new Controller\ShopController(
             $c->get(View::class),
             $c->get(ProductRepository::class),
@@ -314,6 +339,10 @@ final class Application
 
         $r->get('/', [Controller\ShopController::class, 'home']);
         $r->get('/catalog', [Controller\ShopController::class, 'catalog']);
+        if ($this->config->lastUnitDemo()) {
+            $r->post('/last-unit', [Controller\LastUnitController::class, 'create']);
+            $r->post('/last-unit/{id:[0-9a-f]+}/{buyer:[ab]}', [Controller\LastUnitController::class, 'buy']);
+        }
         $r->get('/products/{slug:[a-z0-9-]+}', [Controller\ShopController::class, 'product']);
 
         $r->get('/cart', [Controller\CartController::class, 'show']);

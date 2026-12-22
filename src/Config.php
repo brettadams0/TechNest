@@ -97,6 +97,11 @@ final class Config
         return $this->env() === 'production';
     }
 
+    public function lastUnitDemo(): bool
+    {
+        return !$this->isProduction() && $this->bool('LAST_UNIT_DEMO');
+    }
+
     public function debug(): bool
     {
         return $this->bool('APP_DEBUG', !$this->isProduction());
