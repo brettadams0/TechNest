@@ -19,6 +19,10 @@ final class Request
      *                                              reverse proxies whose
      *                                              X-Forwarded-* headers are
      *                                              believed
+     * @param string                $clientIpHeader the one header the trusted
+     *                                              proxy puts the client's
+     *                                              address in, instead of
+     *                                              X-Forwarded-For
      */
     public function __construct(
         public readonly string $method,
@@ -27,10 +31,11 @@ final class Request
         public readonly array $body = [],
         public readonly array $server = [],
         public readonly array $trustedProxies = [],
+        public readonly string $clientIpHeader = '',
     ) {}
 
     /** @param list<string> $trustedProxies */
-    public static function fromGlobals(array $trustedProxies = []): self
+    public static function fromGlobals(array $trustedProxies = [], string $clientIpHeader = ''): self
     {
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
         $path = parse_url(is_string($uri) ? $uri : '/', PHP_URL_PATH);
@@ -51,6 +56,7 @@ final class Request
             self::stringKeys($_POST),
             $server,
             $trustedProxies,
+            $clientIpHeader,
         );
     }
 
@@ -157,12 +163,23 @@ final class Request
      * address in X-Forwarded-For that is not one of our own proxies; anything
      * further left was written by the client and proves nothing. Without a
      * trusted proxy the header is ignored entirely, since anyone can send it.
+     *
+     * A host that does not publish its proxies' addresses leaves no way to tell
+     * those hops apart. There, clientIpHeader names the header its edge sets,
+     * and X-Forwarded-For is never read: if that header is missing or is not
+     * one address, the client is the proxy itself.
      */
     public function ip(): string
     {
         $remote = $this->server['REMOTE_ADDR'] ?? '0.0.0.0';
         if (!$this->fromTrustedProxy()) {
             return $remote;
+        }
+
+        if ($this->clientIpHeader !== '') {
+            $client = trim($this->server['HTTP_' . strtoupper(strtr($this->clientIpHeader, '-', '_'))] ?? '');
+
+            return filter_var($client, FILTER_VALIDATE_IP) === false ? $remote : $client;
         }
 
         $hops = array_reverse(array_map('trim', explode(',', $this->server['HTTP_X_FORWARDED_FOR'] ?? '')));

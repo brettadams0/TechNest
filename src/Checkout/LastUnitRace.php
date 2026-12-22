@@ -23,6 +23,10 @@ final class LastUnitRace
     public const PRODUCT = 'Wireless mouse';
     public const STARTING_STOCK = 1;
 
+    private const MAX_RACES = 50;
+    /** Live races one address may hold, so no single visitor can fill the demo. */
+    private const MAX_PER_CLIENT = 20;
+
     private readonly string $directory;
 
     public function __construct(
@@ -33,10 +37,12 @@ final class LastUnitRace
         $this->directory = $directory ?? $root . '/var/last-unit';
     }
 
-    public function create(int $now): string
+    public function create(int $now, string $ip): string
     {
-        return $this->locked(LOCK_EX, function () use ($now): string {
+        return $this->locked(LOCK_EX, function () use ($now, $ip): string {
+            $client = self::client($ip);
             $count = 0;
+            $own = 0;
             foreach (glob($this->directory . '/*.sqlite') ?: [] as $path) {
                 if (preg_match('/^([0-9]+)-[0-9a-f]{32}\.sqlite$/D', basename($path), $match) !== 1) {
                     continue;
@@ -49,8 +55,14 @@ final class LastUnitRace
                     continue;
                 }
                 ++$count;
+                if (@file_get_contents($path . '-client') === $client) {
+                    ++$own;
+                }
             }
-            if ($count >= 50) {
+            if ($own >= self::MAX_PER_CLIENT) {
+                throw new HttpException(429, 'Your network has restocked too many times. Try again in ten minutes.');
+            }
+            if ($count >= self::MAX_RACES) {
                 throw new HttpException(429, 'The demo is full. Try again in a few minutes.');
             }
 
@@ -62,6 +74,9 @@ final class LastUnitRace
             }
             fclose($file);
             try {
+                if (file_put_contents($path . '-client', $client) !== strlen($client)) {
+                    throw new RuntimeException('Could not record who created the race.');
+                }
                 $this->seed($path);
             } catch (Throwable $error) {
                 $this->remove($path);
@@ -137,11 +152,25 @@ final class LastUnitRace
         ]);
     }
 
-    /** Deletes a race and its SQLite side files; false if any of them stayed. */
+    /**
+     * Who a race counts against: a hash of the address, or of its /64 for
+     * IPv6, since one subscriber usually holds that whole block.
+     */
+    private static function client(string $ip): string
+    {
+        $address = (string) @inet_pton($ip);
+        if (strlen($address) === 16) {
+            $address = str_starts_with($address, str_repeat("\0", 10) . "\xff\xff") ? substr($address, 12) : substr($address, 0, 8);
+        }
+
+        return hash('sha256', $address);
+    }
+
+    /** Deletes a race and its side files; false if any of them stayed. */
     private function remove(string $path): bool
     {
         $removed = true;
-        foreach (['-journal', '-wal', '-shm', ''] as $suffix) {
+        foreach (['-journal', '-wal', '-shm', '-client', ''] as $suffix) {
             if (is_file($path . $suffix) && !@unlink($path . $suffix)) {
                 $removed = false;
             }

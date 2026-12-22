@@ -573,6 +573,8 @@ input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent
     .last-unit__label { grid-column: 1 / -1; border-bottom: 1px solid var(--border); }
     .last-unit__buyer--a, .last-unit__buyer--b { grid-row: 2; }
     .last-unit__buyer--b { grid-column: 2; }
+    /* Fixed table layout ignores min-width; 4.5rem keeps "Buyer" on one line. */
+    .last-unit__ledger th:first-child { width: 4.5rem; }
 }
 
 @media (max-width: 359.98px) {

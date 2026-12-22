@@ -28,7 +28,7 @@ require $root . '/vendor/autoload.php';
 ini_set('display_errors', '0');
 
 $config = Config::fromEnvironment($root);
-$request = Request::fromGlobals($config->trustedProxies());
+$request = Request::fromGlobals($config->trustedProxies(), $config->clientIpHeader());
 
 if ($request->path === '/last-unit' || str_starts_with($request->path, '/last-unit/')) {
     $app = new Application($root, $config, null, new NativeSession($request->isSecure()), new SystemClock());

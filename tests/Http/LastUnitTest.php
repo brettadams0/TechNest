@@ -8,7 +8,10 @@ use TechNest\Application;
 use TechNest\Checkout\LastUnitRace;
 use TechNest\Config;
 use TechNest\Http\HttpException;
+use TechNest\Http\Request;
+use TechNest\Http\Response;
 use TechNest\Security\ArraySession;
+use TechNest\Security\Csrf;
 use TechNest\Tests\Support\HttpTestCase;
 use TechNest\Tests\Support\TestDatabase;
 
@@ -81,6 +84,48 @@ final class LastUnitTest extends HttpTestCase
         $this->assertStatus(404, $this->post('/last-unit/' . $id . '/a'));
     }
 
+    /** Dropping the session cookie resets the session's limit, not the address's. */
+    public function testFreshSessionsFromOneAddressCannotFillTheDemo(): void
+    {
+        $created = 0;
+        for ($i = 0; $i < 60; ++$i) {
+            $status = $this->restockAs('203.0.113.7')->status;
+            if ($status === 429) {
+                break;
+            }
+            self::assertSame(201, $status);
+            ++$created;
+        }
+
+        self::assertSame(20, $created);
+        self::assertCount(20, glob($this->raceDirectory . '/*.sqlite') ?: []);
+        $this->assertStatus(201, $this->restockAs('198.51.100.7'));
+
+        // The limit lasts as long as the races do, not just for a minute.
+        $this->clock->advance('+599 seconds');
+        $this->assertStatus(429, $this->restockAs('203.0.113.7'));
+        $this->clock->advance('+1 second');
+        $this->assertStatus(201, $this->restockAs('203.0.113.7'));
+        self::assertCount(1, glob($this->raceDirectory . '/*-client') ?: []);
+    }
+
+    public function testManyAddressesStillMeetTheGlobalCap(): void
+    {
+        for ($i = 1; $i <= 50; ++$i) {
+            $this->assertStatus(201, $this->restockAs('198.51.100.' . $i));
+        }
+        $this->assertStatus(429, $this->restockAs('198.51.100.51'));
+    }
+
+    public function testOneIpv6NetworkSharesALimit(): void
+    {
+        for ($i = 1; $i <= 20; ++$i) {
+            $this->assertStatus(201, $this->restockAs('2001:db8:0:1::' . $i));
+        }
+        $this->assertStatus(429, $this->restockAs('2001:db8:0:1:ffff::1'));
+        $this->assertStatus(201, $this->restockAs('2001:db8:0:2::1'));
+    }
+
     /** public/index.php starts these requests without the store database. */
     public function testDemoRunsWithoutTheStoreDatabase(): void
     {
@@ -135,10 +180,27 @@ final class LastUnitTest extends HttpTestCase
     {
         $race = new LastUnitRace(TestDatabase::root(), $this->clock, $this->raceDirectory);
         $now = $this->clock->now()->getTimestamp();
-        $id = $race->create($now);
+        $id = $race->create($now, '203.0.113.7');
 
         $this->expectException(HttpException::class);
         $race->buy($id, $now, 'c');
+    }
+
+    /** Restock in a new session, as a visitor behind the hosted proxy. */
+    private function restockAs(string $ip): Response
+    {
+        $this->session = new ArraySession();
+        $this->configure(['LAST_UNIT_DEMO' => '1'], withDatabase: false);
+
+        return $this->app->handle(new Request(
+            'POST',
+            '/last-unit',
+            [],
+            [Csrf::FIELD => (new Csrf($this->session))->token()],
+            ['REMOTE_ADDR' => '10.0.0.5', 'HTTP_CF_CONNECTING_IP' => $ip],
+            ['0.0.0.0/0', '::/0'],
+            'CF-Connecting-IP',
+        ));
     }
 
     private function createRace(): string
