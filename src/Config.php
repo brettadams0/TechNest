@@ -99,7 +99,8 @@ final class Config
 
     public function lastUnitDemo(): bool
     {
-        return !$this->isProduction() && $this->bool('LAST_UNIT_DEMO');
+        // An allowlist, so a misspelt "production" leaves the demo off.
+        return in_array($this->env(), ['local', 'development', 'testing'], true) && $this->bool('LAST_UNIT_DEMO');
     }
 
     public function debug(): bool

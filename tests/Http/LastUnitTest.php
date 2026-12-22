@@ -7,6 +7,7 @@ namespace TechNest\Tests\Http;
 use TechNest\Application;
 use TechNest\Checkout\LastUnitRace;
 use TechNest\Config;
+use TechNest\Http\HttpException;
 use TechNest\Security\ArraySession;
 use TechNest\Tests\Support\HttpTestCase;
 use TechNest\Tests\Support\TestDatabase;
@@ -80,6 +81,66 @@ final class LastUnitTest extends HttpTestCase
         $this->assertStatus(404, $this->post('/last-unit/' . $id . '/a'));
     }
 
+    /** public/index.php starts these requests without the store database. */
+    public function testDemoRunsWithoutTheStoreDatabase(): void
+    {
+        $this->configure(['LAST_UNIT_DEMO' => '1'], withDatabase: false);
+        $this->assertStatus(419, $this->post('/last-unit', withCsrfToken: false));
+        $this->assertStatus(404, $this->post('/last-unit/' . str_repeat('a', 32) . '/a'));
+
+        $id = $this->createRace();
+        $this->assertStatus(419, $this->post('/last-unit/' . $id . '/a', withCsrfToken: false));
+        $this->assertStatus(404, $this->post('/last-unit/' . $id . '/c'));
+        $won = $this->post('/last-unit/' . $id . '/a');
+        $this->assertStatus(200, $won);
+        self::assertStringContainsString('"order": 1', $won->body);
+        $lost = $this->post('/last-unit/' . $id . '/b');
+        $this->assertStatus(200, $lost);
+        self::assertStringContainsString('"order": null', $lost->body);
+        self::assertStringContainsString('"stock": 0', $lost->body);
+        $this->assertSee('Order #1 placed.', $this->post('/last-unit', ['mode' => 'both']));
+
+        $this->session = new ArraySession();
+        $this->configure(['LAST_UNIT_DEMO' => '1'], withDatabase: false);
+        $this->assertStatus(404, $this->post('/last-unit/' . $id . '/a'));
+
+        foreach ([[], ['APP_ENV' => 'production', 'LAST_UNIT_DEMO' => '1'], ['APP_ENV' => 'prod', 'LAST_UNIT_DEMO' => '1']] as $settings) {
+            $this->configure($settings, withDatabase: false);
+            $this->assertStatus(404, $this->post('/last-unit'));
+        }
+    }
+
+    public function testFailedSeedLeavesNoFileAndShowsNoDetail(): void
+    {
+        $root = $this->raceDirectory . '-root';
+        mkdir($root . '/database/migrations/sqlite', 0700, true);
+        file_put_contents($root . '/database/migrations/sqlite/001_broken.sql', 'CREATE TABLE half_built (id INTEGER); BROKEN;');
+
+        try {
+            $this->configure(['LAST_UNIT_DEMO' => '1', 'APP_DEBUG' => '1'], withDatabase: false, raceRoot: $root);
+            $response = $this->post('/last-unit');
+            $this->assertStatus(500, $response);
+            $this->assertDontSee('syntax error', $response);
+            self::assertSame([], glob($this->raceDirectory . '/*.sqlite*'));
+        } finally {
+            unlink($root . '/database/migrations/sqlite/001_broken.sql');
+            rmdir($root . '/database/migrations/sqlite');
+            rmdir($root . '/database/migrations');
+            rmdir($root . '/database');
+            rmdir($root);
+        }
+    }
+
+    public function testRaceRejectsAnUnknownBuyer(): void
+    {
+        $race = new LastUnitRace(TestDatabase::root(), $this->clock, $this->raceDirectory);
+        $now = $this->clock->now()->getTimestamp();
+        $id = $race->create($now);
+
+        $this->expectException(HttpException::class);
+        $race->buy($id, $now, 'c');
+    }
+
     private function createRace(): string
     {
         $response = $this->post('/last-unit');
@@ -93,15 +154,15 @@ final class LastUnitTest extends HttpTestCase
     }
 
     /** @param array<string, string> $settings */
-    private function configure(array $settings): void
+    private function configure(array $settings, bool $withDatabase = true, ?string $raceRoot = null): void
     {
         $this->app = new Application(
             TestDatabase::root(),
             Config::fromArray($settings),
-            $this->db,
+            $withDatabase ? $this->db : null,
             $this->session,
             $this->clock,
-            new LastUnitRace(TestDatabase::root(), $this->clock, $this->raceDirectory),
+            new LastUnitRace($raceRoot ?? TestDatabase::root(), $this->clock, $this->raceDirectory),
         );
     }
 }

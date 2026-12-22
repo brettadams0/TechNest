@@ -15,6 +15,7 @@ use TechNest\Order\OrderRepository;
 use TechNest\Security\ArraySession;
 use TechNest\Support\Clock;
 use TechNest\User\UserRepository;
+use Throwable;
 
 final class LastUnitRace
 {
@@ -29,7 +30,7 @@ final class LastUnitRace
         private readonly Clock $clock,
         ?string $directory = null,
     ) {
-        $this->directory = $directory ?? sys_get_temp_dir() . '/technest-last-unit-' . hash('sha256', $root);
+        $this->directory = $directory ?? $root . '/var/last-unit';
     }
 
     public function create(int $now): string
@@ -42,10 +43,8 @@ final class LastUnitRace
                 }
                 if ((int) $match[1] <= $now - self::TTL) {
                     // No buyers can hold an open database while this lock is exclusive.
-                    foreach (['-journal', '-wal', '-shm', ''] as $suffix) {
-                        if (is_file($path . $suffix) && !unlink($path . $suffix)) {
-                            throw new RuntimeException('Could not expire a demo race.');
-                        }
+                    if (!$this->remove($path)) {
+                        throw new RuntimeException('Could not expire a demo race.');
                     }
                     continue;
                 }
@@ -62,7 +61,13 @@ final class LastUnitRace
                 throw new RuntimeException('Could not reserve a demo database.');
             }
             fclose($file);
-            $this->seed(Database::sqlite($path));
+            try {
+                $this->seed($path);
+            } catch (Throwable $error) {
+                $this->remove($path);
+
+                throw $error;
+            }
 
             return $id;
         });
@@ -71,6 +76,10 @@ final class LastUnitRace
     /** @return array{buyer: string, order: int|null, message: string, stock: int} */
     public function buy(string $id, int $created, string $buyer): array
     {
+        if (!in_array($buyer, ['a', 'b'], true)) {
+            throw HttpException::notFound();
+        }
+
         return $this->locked(LOCK_SH, function () use ($id, $created, $buyer): array {
             $path = $this->path($id, $created);
             if ($created <= $this->clock->now()->getTimestamp() - self::TTL || !is_file($path) || is_link($path)) {
@@ -107,8 +116,10 @@ final class LastUnitRace
         });
     }
 
-    private function seed(Database $db): void
+    private function seed(string $path): void
     {
+        // Opened here so the connection is closed before a failed file is removed.
+        $db = Database::sqlite($path);
         (new Migrator($db, $this->root . '/database/migrations', $this->clock))->migrate();
         $users = new UserRepository($db, $this->clock);
         $users->create('Buyer A', 'buyer-a@example.invalid', '!');
@@ -126,6 +137,19 @@ final class LastUnitRace
         ]);
     }
 
+    /** Deletes a race and its SQLite side files; false if any of them stayed. */
+    private function remove(string $path): bool
+    {
+        $removed = true;
+        foreach (['-journal', '-wal', '-shm', ''] as $suffix) {
+            if (is_file($path . $suffix) && !@unlink($path . $suffix)) {
+                $removed = false;
+            }
+        }
+
+        return $removed;
+    }
+
     private function path(string $id, int $created): string
     {
         if (preg_match('/^[0-9a-f]{32}$/D', $id) !== 1) {
@@ -137,6 +161,7 @@ final class LastUnitRace
 
     /**
      * @template T
+     * @param LOCK_SH|LOCK_EX $mode
      * @param callable(): T $work
      * @return T
      */

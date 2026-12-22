@@ -135,7 +135,7 @@ final class SecurityTest extends HttpTestCase
         self::assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $body, "{$uri} uses an inline style attribute");
         self::assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $body, "{$uri} has an inline <script>");
         self::assertDoesNotMatchRegularExpression('/\son[a-z]+\s*=/i', $body, "{$uri} has an inline event handler");
-        self::assertDoesNotMatchRegularExpression('/(?:src|href)="https?:\/\/(?!github\.com|brettadams0\.github\.io)/i', $body, "{$uri} loads a third-party resource");
+        self::assertDoesNotMatchRegularExpression('/(?:src|href)="https?:\/\/(?!github\.com|brettadams0\.github\.io|brettadams\.ca\/)/i', $body, "{$uri} loads a third-party resource");
     }
 
     /** @return list<array{string, string}> every admin route with ids filled in */

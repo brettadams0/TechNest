@@ -175,7 +175,7 @@ Settings come from the environment, or a `.env` file — see [`.env.example`](.e
 | `APP_DEBUG` | on outside production | show exception messages on error pages |
 | `APP_TIMEZONE` | `America/Toronto` | dates on screen, and the days the dashboard reports by |
 | `TRUSTED_PROXIES` | — | addresses or CIDR blocks of a TLS-terminating proxy, whose `X-Forwarded-Proto`/`-For` are then believed |
-| `LAST_UNIT_DEMO` | off | enable the SQLite checkout demonstration outside production |
+| `LAST_UNIT_DEMO` | off | enable the SQLite checkout demonstration; ignored unless `APP_ENV` is `local`, `development` or `testing` |
 | `DB_DRIVER` | `sqlite` | `sqlite` or `mysql` |
 | `DB_PATH` | `var/technest.sqlite` | SQLite only |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | — | MySQL only; there are deliberately no defaults |

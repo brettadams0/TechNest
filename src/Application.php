@@ -88,7 +88,8 @@ final class Application
             }
         } catch (Throwable $e) {
             error_log(sprintf('[technest] %s: %s in %s:%d', $e::class, $e->getMessage(), $e->getFile(), $e->getLine()));
-            $message = $this->config->debug() ? $e::class . ': ' . $e->getMessage() : '';
+            // The database-free demo never shows exception detail; it is in the log.
+            $message = $this->config->debug() && $this->db !== null ? $e::class . ': ' . $e->getMessage() : '';
             $response = $this->errorPage(500, $message);
         }
 
@@ -100,14 +101,15 @@ final class Application
     /** Returns a response that short-circuits the request, or null to continue. */
     private function guard(Route $route, Request $request): ?Response
     {
-        $auth = $this->container->get(Auth::class);
-
+        // Unguarded routes must not build Auth: it needs the store database,
+        // which the last-unit demo runs without.
         switch ($route->guard) {
             case Route::GUARD_GUEST:
-                return $auth->check() ? Response::redirect('/account') : null;
+                return $this->container->get(Auth::class)->check() ? Response::redirect('/account') : null;
 
             case Route::GUARD_AUTH:
             case Route::GUARD_ADMIN:
+                $auth = $this->container->get(Auth::class);
                 if (!$auth->check()) {
                     if ($request->isGet()) {
                         $this->container->get(Session::class)->set('intended', $request->fullPath());
