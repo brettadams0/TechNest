@@ -32,7 +32,7 @@ final class LastUnitController
             throw new HttpException(429, 'You can restock ten times per minute. Wait a minute and try again.');
         }
 
-        $id = $this->race->create($now);
+        $id = $this->race->create($now, $request->ip());
         $races[$id] = $now;
         $this->session->set(self::RACES, $races);
         $this->session->close();
