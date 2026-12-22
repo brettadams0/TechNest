@@ -135,6 +135,20 @@ final class Config
         return array_values(array_filter(array_map('trim', explode(',', $this->get('TRUSTED_PROXIES'))), static fn(string $r): bool => $r !== ''));
     }
 
+    /**
+     * CLIENT_IP_HEADER: the header a trusted proxy puts the client's address
+     * in, e.g. "CF-Connecting-IP". Empty means X-Forwarded-For.
+     */
+    public function clientIpHeader(): string
+    {
+        $header = $this->get('CLIENT_IP_HEADER');
+        if (preg_match('/^[A-Za-z0-9-]*$/D', $header) !== 1) {
+            throw new RuntimeException("CLIENT_IP_HEADER must be a header name like CF-Connecting-IP, got '{$header}'.");
+        }
+
+        return $header;
+    }
+
     public function dbDriver(): string
     {
         $driver = $this->get('DB_DRIVER', 'sqlite');

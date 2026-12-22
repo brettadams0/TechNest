@@ -49,6 +49,49 @@ final class RequestTest extends TestCase
         self::assertSame('10.0.0.5', $request->ip());
     }
 
+    /** render.yaml's settings: any peer is the proxy, and Cloudflare names the client. */
+    public function testTwoClientsBehindTheHostedProxyHaveTheirOwnAddresses(): void
+    {
+        $first = $this->hostedRequest(['HTTP_CF_CONNECTING_IP' => '198.51.100.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7, 172.70.1.1']);
+        $second = $this->hostedRequest(['HTTP_CF_CONNECTING_IP' => '2001:db8::8', 'HTTP_X_FORWARDED_FOR' => '2001:db8::8, 172.70.1.1']);
+
+        self::assertSame('198.51.100.7', $first->ip());
+        self::assertSame('2001:db8::8', $second->ip());
+        self::assertTrue($first->isSecure());
+    }
+
+    public function testAForgedForwardedForCannotChooseTheHostedClientAddress(): void
+    {
+        $request = $this->hostedRequest(['HTTP_CF_CONNECTING_IP' => '198.51.100.7', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4, 198.51.100.7, 172.70.1.1']);
+
+        self::assertSame('198.51.100.7', $request->ip());
+    }
+
+    #[DataProvider('unusableClientHeaders')]
+    public function testAnUnusableClientHeaderFallsBackToThePeerNotForwardedFor(?string $header): void
+    {
+        $server = $header === null ? [] : ['HTTP_CF_CONNECTING_IP' => $header];
+
+        self::assertSame('10.0.0.5', $this->hostedRequest($server + ['HTTP_X_FORWARDED_FOR' => '1.2.3.4'])->ip());
+    }
+
+    /** @return iterable<string, array{?string}> */
+    public static function unusableClientHeaders(): iterable
+    {
+        yield 'missing' => [null];
+        yield 'empty' => [''];
+        yield 'garbage' => ['not-an-ip'];
+        yield 'sent twice' => ['1.2.3.4, 198.51.100.7'];
+    }
+
+    public function testADirectConnectionCannotSetTheClientHeader(): void
+    {
+        $server = ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_CF_CONNECTING_IP' => '1.2.3.4', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4'];
+
+        self::assertSame('203.0.113.9', $this->request($server, [], 'CF-Connecting-IP')->ip());
+        self::assertSame('203.0.113.9', $this->request($server, self::PROXIES, 'CF-Connecting-IP')->ip());
+    }
+
     #[DataProvider('ranges')]
     public function testCidrMatching(string $ip, string $range, bool $expected): void
     {
@@ -73,8 +116,18 @@ final class RequestTest extends TestCase
      * @param array<string, string> $server
      * @param list<string>          $proxies
      */
-    private function request(array $server, array $proxies = self::PROXIES): Request
+    private function request(array $server, array $proxies = self::PROXIES, string $clientIpHeader = ''): Request
     {
-        return new Request('GET', '/', [], [], $server, $proxies);
+        return new Request('GET', '/', [], [], $server, $proxies, $clientIpHeader);
+    }
+
+    /** @param array<string, string> $server */
+    private function hostedRequest(array $server): Request
+    {
+        return $this->request(
+            $server + ['REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_PROTO' => 'https'],
+            ['0.0.0.0/0', '::/0'],
+            'CF-Connecting-IP',
+        );
     }
 }

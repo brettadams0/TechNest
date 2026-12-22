@@ -175,6 +175,7 @@ Settings come from the environment, or a `.env` file — see [`.env.example`](.e
 | `APP_DEBUG` | on when `APP_ENV` is `local`, `development` or `testing` | show exception messages on error pages |
 | `APP_TIMEZONE` | `America/Toronto` | dates on screen, and the days the dashboard reports by |
 | `TRUSTED_PROXIES` | — | addresses or CIDR blocks of a TLS-terminating proxy, whose `X-Forwarded-Proto`/`-For` are then believed |
+| `CLIENT_IP_HEADER` | — | the header a trusted proxy puts the visitor's address in, such as `CF-Connecting-IP`; replaces `X-Forwarded-For`, for hosts that do not publish their proxies' addresses |
 | `LAST_UNIT_DEMO` | off | enable the SQLite checkout demonstration; ignored unless `APP_ENV` is `local`, `development` or `testing` |
 | `DB_DRIVER` | `sqlite` | `sqlite` or `mysql` |
 | `DB_PATH` | `var/technest.sqlite` | SQLite only |

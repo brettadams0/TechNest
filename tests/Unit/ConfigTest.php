@@ -69,6 +69,15 @@ final class ConfigTest extends TestCase
         self::assertSame(['10.0.0.0/8', '172.16.0.0/12'], Config::fromArray(['TRUSTED_PROXIES' => ' 10.0.0.0/8 ,172.16.0.0/12, '])->trustedProxies());
     }
 
+    public function testClientIpHeaderMustBeAHeaderName(): void
+    {
+        self::assertSame('', Config::fromArray([])->clientIpHeader());
+        self::assertSame('CF-Connecting-IP', Config::fromArray(['CLIENT_IP_HEADER' => 'CF-Connecting-IP'])->clientIpHeader());
+
+        $this->expectException(RuntimeException::class);
+        Config::fromArray(['CLIENT_IP_HEADER' => 'CF Connecting IP'])->clientIpHeader();
+    }
+
     public function testRejectsUnknownDrivers(): void
     {
         $this->expectException(RuntimeException::class);
