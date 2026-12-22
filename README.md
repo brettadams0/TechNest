@@ -172,7 +172,7 @@ Settings come from the environment, or a `.env` file — see [`.env.example`](.e
 | Variable | Default | |
 |---|---|---|
 | `APP_ENV` | `local` | `production` disables demo seeding and error detail |
-| `APP_DEBUG` | on outside production | show exception messages on error pages |
+| `APP_DEBUG` | on when `APP_ENV` is `local`, `development` or `testing` | show exception messages on error pages |
 | `APP_TIMEZONE` | `America/Toronto` | dates on screen, and the days the dashboard reports by |
 | `TRUSTED_PROXIES` | — | addresses or CIDR blocks of a TLS-terminating proxy, whose `X-Forwarded-Proto`/`-For` are then believed |
 | `LAST_UNIT_DEMO` | off | enable the SQLite checkout demonstration; ignored unless `APP_ENV` is `local`, `development` or `testing` |

@@ -99,13 +99,18 @@ final class Config
 
     public function lastUnitDemo(): bool
     {
-        // An allowlist, so a misspelt "production" leaves the demo off.
-        return in_array($this->env(), ['local', 'development', 'testing'], true) && $this->bool('LAST_UNIT_DEMO');
+        return $this->isDevelopment() && $this->bool('LAST_UNIT_DEMO');
     }
 
     public function debug(): bool
     {
-        return $this->bool('APP_DEBUG', !$this->isProduction());
+        return $this->bool('APP_DEBUG', $this->isDevelopment());
+    }
+
+    /** An allowlist, so a misspelt "production" does not count as development. */
+    private function isDevelopment(): bool
+    {
+        return in_array($this->env(), ['local', 'development', 'testing'], true);
     }
 
     /** The store's timezone: dates are shown, and reports cut days, in it. */

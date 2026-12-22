@@ -41,6 +41,12 @@ final class ConfigTest extends TestCase
         self::assertTrue(Config::fromArray(['APP_ENV' => 'production', 'APP_DEBUG' => 'true'])->debug());
     }
 
+    public function testAnUnknownEnvironmentLeavesDebugOff(): void
+    {
+        self::assertFalse(Config::fromArray(['APP_ENV' => 'prod'])->debug());
+        self::assertTrue(Config::fromArray(['APP_ENV' => 'development'])->debug());
+    }
+
     public function testMysqlNamesEveryMissingCredential(): void
     {
         $this->expectException(RuntimeException::class);
