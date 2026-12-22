@@ -1,4 +1,5 @@
 /vendor/
+/.context/
 /var/*
 !/var/.gitkeep
 .env
