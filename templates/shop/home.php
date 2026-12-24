@@ -7,6 +7,9 @@
  */
 $this->layout('layout', ['mainClass' => 'page page--home']);
 ?>
+<?php if ($lastUnitDemo ?? false): ?>
+    <div class="container"><?= $this->insert('shop/last-unit', ['results' => []]) ?></div>
+<?php else: ?>
 <section class="hero">
     <div class="container hero__inner">
         <div class="hero__copy">
@@ -25,16 +28,19 @@ $this->layout('layout', ['mainClass' => 'page page--home']);
         </div>
     </div>
 </section>
+<?php endif ?>
 
 <div class="container">
+    <?php if ($theme !== 'regular'): ?>
     <ul class="perks" aria-label="Why shop here">
         <li><?= $this->icon('truck') ?><div><strong>Free shipping over <?= $this->moneyShort($pricing->freeShippingThresholdCents) ?></strong><span>Flat <?= $this->moneyShort($pricing->shippingCents) ?> otherwise</span></div></li>
         <li><?= $this->icon('package') ?><div><strong>Live stock levels</strong><span>No overselling, ever</span></div></li>
         <li><?= $this->icon('clock') ?><div><strong>Track every order</strong><span>From placed to delivered</span></div></li>
         <li><?= $this->icon('shield') ?><div><strong>Cancel while pending</strong><span>Stock returns instantly</span></div></li>
     </ul>
+    <?php endif ?>
 
-    <section id="categories" class="section" aria-labelledby="categories-title">
+    <section id="categories" class="section home-categories" aria-labelledby="categories-title">
         <div class="section__head">
             <h2 id="categories-title">Shop by category</h2>
             <a class="link-arrow" href="/catalog">All products <?= $this->icon('chevron-right') ?></a>
@@ -51,7 +57,7 @@ $this->layout('layout', ['mainClass' => 'page page--home']);
         </ul>
     </section>
 
-    <section class="section" aria-labelledby="featured-title">
+    <section class="section home-shelf" aria-labelledby="featured-title">
         <div class="section__head">
             <h2 id="featured-title">Featured</h2>
             <a class="link-arrow" href="/catalog">See everything <?= $this->icon('chevron-right') ?></a>

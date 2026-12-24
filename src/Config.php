@@ -97,9 +97,20 @@ final class Config
         return $this->env() === 'production';
     }
 
+    public function lastUnitDemo(): bool
+    {
+        return $this->isDevelopment() && $this->bool('LAST_UNIT_DEMO');
+    }
+
     public function debug(): bool
     {
-        return $this->bool('APP_DEBUG', !$this->isProduction());
+        return $this->bool('APP_DEBUG', $this->isDevelopment());
+    }
+
+    /** An allowlist, so a misspelt "production" does not count as development. */
+    private function isDevelopment(): bool
+    {
+        return in_array($this->env(), ['local', 'development', 'testing'], true);
     }
 
     /** The store's timezone: dates are shown, and reports cut days, in it. */
@@ -122,6 +133,20 @@ final class Config
     public function trustedProxies(): array
     {
         return array_values(array_filter(array_map('trim', explode(',', $this->get('TRUSTED_PROXIES'))), static fn(string $r): bool => $r !== ''));
+    }
+
+    /**
+     * CLIENT_IP_HEADER: the header a trusted proxy puts the client's address
+     * in, e.g. "CF-Connecting-IP". Empty means X-Forwarded-For.
+     */
+    public function clientIpHeader(): string
+    {
+        $header = $this->get('CLIENT_IP_HEADER');
+        if (preg_match('/^[A-Za-z0-9-]*$/D', $header) !== 1) {
+            throw new RuntimeException("CLIENT_IP_HEADER must be a header name like CF-Connecting-IP, got '{$header}'.");
+        }
+
+        return $header;
     }
 
     public function dbDriver(): string

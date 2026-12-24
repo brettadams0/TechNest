@@ -7,6 +7,8 @@ namespace TechNest\Security;
 /** In-memory session for tests and the CLI. */
 final class ArraySession implements Session
 {
+    public function close(): void {}
+
     /** @var array<string, mixed> */
     private array $data = [];
 

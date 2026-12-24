@@ -28,4 +28,7 @@ interface Session
 
     /** Drop all data and issue a new id. */
     public function invalidate(): void;
+
+    /** Persist session changes and release the request's session lock. */
+    public function close(): void;
 }
